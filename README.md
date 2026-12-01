@@ -13,14 +13,14 @@
   <a href="#技术栈">技术栈</a> •
   <a href="#快速开始">快速开始</a> •
   <a href="#项目结构">项目结构</a> •
-  <a href="#边缘计算">边缘计算</a>
+  <a href="#how-we-use-edge">边缘计算</a>
 </p>
 
 ---
 
 ## 项目简介
 
-GeoLab 是一个基于阿里云 ESA Pages 边缘计算平台构建的高中地理知识学习系统。通过交互式动态演示，让地理学习更加直观、有趣。系统覆盖人教版高中地理必修一、必修二及选择性必修的全部核心知识点。
+GeoLab 是一个基于阿里云 ESA Pages 边缘计算平台构建的高中地理知识学习系统。通过交互式动态演示，让地理学习更加直观、有趣。系统收录人教版高中地理必修一、必修二及选择性必修的知识点。
 
 ### 声明
 
@@ -36,7 +36,7 @@ GeoLab 是一个基于阿里云 ESA Pages 边缘计算平台构建的高中地�
 - **选择性必修**：自然地理深化、区域发展、资源环境与安全
 
 ### 🎮 交互式演示
-每个知识点都配有可操作的动态演示：
+知识点页面提供配套演示，例如：
 - 地球自转公转动画
 - 三圈环流可视化
 - 水循环过程演示
@@ -45,11 +45,10 @@ GeoLab 是一个基于阿里云 ESA Pages 边缘计算平台构建的高中地�
 - 人口增长模式对比
 - 更多...
 
-### 🤖 AI 智能辅导
-- 集成通义千问大模型
-- 右下角悬浮 AI 助手
-- 针对当前知识点的智能问答
-- 用户自行配置 API Key
+### 千问辅导
+- 在设置中填写自己的百炼 API Key，可选择地域、填写模型 ID、测试连接和清除密钥。
+- 在知识点页面打开「千问辅导」即可提问。边缘函数根据知识点 ID 检索项目自带的标题、描述和关键词，并带上近期对话供模型理解追问。
+- 密钥存放在当前浏览器标签页的会话存储中。旧版保存在本地存储中的密钥首次使用时会迁移至会话存储。
 
 ### 🎨 现代化设计
 - 深色/浅色主题切换
@@ -76,110 +75,65 @@ GeoLab 是一个基于阿里云 ESA Pages 边缘计算平台构建的高中地�
 
 ## 快速开始
 
-### 环境要求
-- Node.js >= 18
-- npm >= 9
+推荐使用 Node.js 22.x。在仓库根目录执行以下命令。
 
-### 安装依赖
 ```bash
-cd frontend
-npm install
+npm ci --prefix frontend
+npm run dev --prefix frontend
 ```
 
-### 本地开发
-```bash
-npm run dev
-```
+打开终端显示的本地地址。Vite 开发服务和预览服务均接入了与 ESA 共用的 API 处理代码。知识点浏览和交互演示可直接使用，千问辅导需要可调用所选模型的[阿里云百炼 API Key](https://help.aliyun.com/zh/model-studio/get-api-key)。
 
-### 构建部署
-```bash
-npm run build
-```
+### 部署到 ESA Pages
+
+在 ESA 控制台打开「边缘计算和 AI → 函数和 Pages」，导入 `1195214305/GeoLab` 仓库，然后使用以下配置。如果已经部署过 GeoLab，可以在原项目中重新构建 `main`。
+
+| 配置 | 填写内容 |
+| --- | --- |
+| 项目名称 | `geolab`，已有项目使用原名称 |
+| 生产分支 | `main` |
+| 非生产分支构建 | 关闭 |
+| 根目录 | `/` |
+| 安装命令 | `npm ci --prefix frontend` |
+| 构建命令 | `npm run build --prefix frontend` |
+| 静态资源目录 | `./frontend/dist` |
+| 函数文件路径 | `./functions/index.ts` |
+| Node.js 版本 | `22.x` |
+| 环境变量 | 留空，在网站设置中填写个人 API Key |
+
+仓库根目录的 `esa.jsonc` 已声明安装、构建、函数入口和静态资源路径。部署后，先检查 `GET /api/health` 是否返回 `{"status":"ok"}`，再用自己的百炼 API Key 测试连接，并从知识点页面发送一次问题。健康检查只确认边缘入口能响应。
+
+参考[通过导入 GitHub 仓库创建 Pages](https://help.aliyun.com/zh/edge-security-acceleration/esa/user-guide/connect-pages-to-github)和[Pages 构建与路由](https://help.aliyun.com/zh/edge-security-acceleration/esa/user-guide/build-pages)。
 
 ## 项目结构
 
-```
-16_GeoLab_高中地理知识系统/
-├── frontend/                    # 前端代码
-│   ├── src/
-│   │   ├── components/         # 组件
-│   │   │   ├── Layout.tsx      # 布局组件
-│   │   │   └── simulations/    # 交互式演示组件
-│   │   ├── pages/              # 页面
-│   │   │   ├── HomePage.tsx    # 首页
-│   │   │   ├── CategoryPage.tsx # 分类页
-│   │   │   ├── KnowledgePage.tsx # 知识点页
-│   │   │   └── SettingsPage.tsx # 设置页
-│   │   ├── data/               # 数据
-│   │   │   └── knowledge.ts    # 知识点数据
-│   │   ├── store/              # 状态管理
-│   │   │   ├── theme.tsx       # 主题状态
-│   │   │   └── settings.ts     # 设置状态
-│   │   ├── App.tsx             # 应用入口
-│   │   ├── main.tsx            # 主入口
-│   │   └── index.css           # 全局样式
-│   ├── public/                 # 静态资源
-│   ├── index.html              # HTML 模板
-│   ├── package.json            # 依赖配置
-│   ├── vite.config.ts          # Vite 配置
-│   ├── tailwind.config.js      # Tailwind 配置
-│   └── tsconfig.json           # TypeScript 配置
-├── functions/                   # 边缘函数
-│   └── ai/
-│       └── tutor.ts            # AI 辅导函数
-└── README.md                    # 项目说明
+```text
+├── frontend/
+│   ├── src/components/simulations/   # 交互演示
+│   ├── src/components/KnowledgeTutor.tsx
+│   ├── src/data/knowledge.ts        # 页面和边缘函数共用的知识点目录
+│   ├── src/pages/SettingsPage.tsx
+│   └── vite.config.ts              # 本地开发与预览
+├── functions/
+│   ├── index.ts                    # ESA Pages API 与静态资源路由
+│   └── ai/tutor.ts                 # 组装上下文并请求千问
+├── esa.jsonc
+└── LICENSE
 ```
 
 ## How We Use Edge
 
-### 边缘计算的不可替代性
+ESA Pages 托管前端静态文件，并支持直接打开知识点等 SPA 路由。连接测试、正式问答和健康检查由同源的边缘入口处理，部署时无需为 API 另外维护服务器。
 
-GeoLab 充分利用阿里云 ESA Pages 的边缘计算能力：
-
-1. **全球加速部署**
-   - 静态资源通过 ESA CDN 全球分发
-   - 用户就近访问，延迟极低
-   - 支持全球用户流畅使用交互式演示
-
-2. **边缘 AI 处理**
-   - AI 辅导请求在边缘节点处理
-   - 减少到源站的请求延迟
-   - 提供更快的 AI 响应体验
-
-3. **智能缓存策略**
-   - 知识点数据边缘缓存
-   - 减少重复请求
-   - 提升页面加载速度
-
-4. **安全防护**
-   - ESA 提供 DDoS 防护
-   - WAF 安全防护
-   - 保护 API Key 等敏感信息
-
-### 边缘函数功能
-
-```typescript
-// AI 辅导接口
-POST /api/ai/tutor
-- 接收用户问题
-- 调用通义千问 API
-- 返回智能回答
-
-// 知识点提示
-GET /api/hints?knowledgeId=xxx
-- 返回知识点学习提示
-- 边缘缓存优化
-
-// 健康检查
-GET /api/health
-- 服务状态监控
-```
+- `POST /api/ai/tutor` 校验请求和知识点 ID，根据设置选择官方百炼地域。连接测试向所选模型发出短请求，正式问答根据项目知识点目录补充上下文。
+- `GET /api/health` 用于确认边缘入口和路由生效。
+- 百炼 API Key 通过 Authorization 请求头传递。应用代码不会记录密钥或对话，接口响应使用 `Cache-Control: no-store`，调用失败时显示对应的鉴权、配额、模型或网络错误。
 
 ## 创意性
 
-1. **沉浸式学习体验**：每个地理概念都有对应的可视化演示，让抽象知识变得直观
+1. **交互式学习**：让学生通过演示观察地理过程
 2. **AI 辅导助手**：随时解答学习疑问，提供个性化学习支持
-3. **完整知识图谱**：覆盖高中地理全部核心内容，系统化学习
+3. **分主题学习**：按自然地理、人文地理与选择性必修组织内容
 
 ## 应用价值
 
@@ -196,7 +150,7 @@ GET /api/health
 
 ## 许可证
 
-MIT License
+[MIT License](LICENSE)
 
 ## 作者
 

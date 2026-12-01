@@ -1,19 +1,36 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { defaultTutorSettings, type TutorSettings } from '../lib/tutor-config'
 
-interface SettingsState {
-  apiKey: string
-  setApiKey: (key: string) => void
+interface SettingsState extends TutorSettings {
+  save: (settings: TutorSettings) => void
 }
 
 export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
+      ...defaultTutorSettings,
       apiKey: '',
-      setApiKey: (key) => set({ apiKey: key }),
+      save: (settings) => set(settings),
     }),
     {
       name: 'geolab-settings',
-    }
-  )
+      partialize: ({ apiKey, region, model }) => ({ apiKey, region, model }),
+      storage: createJSONStorage(() => ({
+        getItem(name) {
+          const current = sessionStorage.getItem(name)
+          if (current !== null) return current
+
+          const legacy = localStorage.getItem(name)
+          if (legacy !== null) {
+            sessionStorage.setItem(name, legacy)
+            localStorage.removeItem(name)
+          }
+          return legacy
+        },
+        setItem: (name, value) => sessionStorage.setItem(name, value),
+        removeItem: (name) => sessionStorage.removeItem(name),
+      })),
+    },
+  ),
 )

@@ -1,178 +1,143 @@
 import { useState } from 'react'
-import { motion } from 'framer-motion'
+import { ArrowUpRight, Check, Eye, EyeOff, KeyRound, Plug, Trash2 } from 'lucide-react'
 import { useSettings } from '../store/settings'
-import { Key, Save, CheckCircle, AlertCircle, ExternalLink } from 'lucide-react'
+import { qwenRegions, tutorLimits, type QwenRegion, type TutorSettings } from '../lib/tutor-config'
+import { requestTutor } from '../lib/tutor'
+
+const field = 'min-w-0 w-full rounded-md border border-[var(--border-color)] bg-[var(--bg-primary)] px-3 py-2.5 text-[var(--text-primary)]'
+const action = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium disabled:opacity-50'
 
 export default function SettingsPage() {
-  const { apiKey, setApiKey } = useSettings()
-  const [inputKey, setInputKey] = useState(apiKey)
-  const [saved, setSaved] = useState(false)
+  const { apiKey, region, model, save } = useSettings()
+  const [draft, setDraft] = useState<TutorSettings>({ apiKey, region, model })
+  const [visible, setVisible] = useState(false)
   const [testing, setTesting] = useState(false)
-  const [testResult, setTestResult] = useState<'success' | 'error' | null>(null)
+  const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>()
+  const ready = Boolean(draft.apiKey.trim() && draft.model.trim())
 
-  const handleSave = () => {
-    setApiKey(inputKey)
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
+  function edit(values: Partial<TutorSettings>) {
+    setDraft(current => ({ ...current, ...values }))
+    setFeedback(undefined)
   }
 
-  const handleTest = async () => {
-    if (!inputKey) {
-      setTestResult('error')
-      return
-    }
+  function currentSettings() {
+    return { ...draft, apiKey: draft.apiKey.trim(), model: draft.model.trim() }
+  }
 
+  function clearKey() {
+    save({ apiKey: '', region, model })
+    edit({ apiKey: '' })
+    setVisible(false)
+    setFeedback({ text: '已清除 API Key。' })
+  }
+
+  async function testConnection() {
     setTesting(true)
-    setTestResult(null)
-
+    setFeedback(undefined)
     try {
-      const response = await fetch('https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${inputKey}`
-        },
-        body: JSON.stringify({
-          model: 'qwen-turbo',
-          messages: [{ role: 'user', content: '你好' }],
-          max_tokens: 10
-        })
-      })
-
-      if (response.ok) {
-        setTestResult('success')
-      } else {
-        setTestResult('error')
-      }
-    } catch {
-      setTestResult('error')
+      await requestTutor(currentSettings(), { mode: 'test' })
+      setFeedback({ text: '连接成功，百炼模型已返回有效响应。' })
+    } catch (error) {
+      setFeedback({ text: (error as Error).message, error: true })
     } finally {
       setTesting(false)
     }
   }
 
   return (
-    <div className="min-h-screen py-8 px-4">
-      <div className="max-w-2xl mx-auto">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-        >
-          <h1 className="text-3xl font-bold text-[var(--text-primary)] mb-2">
-            设置
-          </h1>
-          <p className="text-[var(--text-secondary)] mb-8">
-            配置 AI 辅导功能
-          </p>
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-8 sm:py-16">
+      <header className="mb-7 border-b border-[var(--border-color)] pb-6">
+        <h1 className="text-3xl font-bold text-[var(--text-primary)] sm:text-4xl">千问辅导设置</h1>
+        <p className="mt-3 text-sm leading-6 text-[var(--text-secondary)]">
+          使用自己的阿里云百炼 API Key，在知识点页面向千问提问。
+        </p>
+      </header>
 
-          {/* API Key Section */}
-          <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-6 mb-6">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-lg bg-[var(--bg-tertiary)] flex items-center justify-center">
-                <Key size={20} className="text-[var(--accent)]" />
-              </div>
-              <div>
-                <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-                  通义千问 API Key
-                </h2>
-                <p className="text-sm text-[var(--text-tertiary)]">
-                  用于 AI 辅导功能
-                </p>
+      <div className="grid gap-x-10 gap-y-8 sm:grid-cols-[minmax(0,1fr)_14rem]">
+        <form onSubmit={event => {
+          event.preventDefault()
+          save(currentSettings())
+          setVisible(false)
+          setFeedback({ text: '已保存到当前标签页。' })
+        }}>
+          <fieldset disabled={testing} className="min-w-0 space-y-5">
+            <div>
+              <label htmlFor="tutor-key" className="mb-2 flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
+                <KeyRound size={16} aria-hidden="true" /> API Key
+              </label>
+              <div className="relative">
+                <input
+                  id="tutor-key"
+                  type={visible ? 'text' : 'password'}
+                  value={draft.apiKey}
+                  onChange={event => edit({ apiKey: event.target.value })}
+                  placeholder="粘贴百炼 API Key"
+                  maxLength={512}
+                  autoComplete="off"
+                  spellCheck={false}
+                  className={`${field} pr-12`}
+                />
+                <button
+                  type="button"
+                  aria-label={visible ? '隐藏 API Key' : '显示 API Key'}
+                  onClick={() => setVisible(current => !current)}
+                  className="absolute inset-y-0 right-0 grid w-11 place-items-center text-[var(--text-secondary)]"
+                >
+                  {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
               </div>
             </div>
 
-            <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
-                  API Key
-                </label>
+                <label htmlFor="tutor-region" className="mb-2 block text-sm font-medium text-[var(--text-primary)]">百炼地域</label>
+                <select id="tutor-region" value={draft.region} onChange={event => edit({ region: event.target.value as QwenRegion })} className={field}>
+                  {Object.entries(qwenRegions).map(([id, item]) => (
+                    <option key={id} value={id}>{item.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="tutor-model" className="mb-2 block text-sm font-medium text-[var(--text-primary)]">模型 ID</label>
                 <input
-                  type="password"
-                  value={inputKey}
-                  onChange={(e) => setInputKey(e.target.value)}
-                  placeholder="sk-xxxxxxxxxxxxxxxxxxxxxxxx"
-                  className="w-full px-4 py-3 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder-[var(--text-tertiary)] focus:outline-none focus:border-[var(--accent)]"
+                  id="tutor-model"
+                  value={draft.model}
+                  onChange={event => edit({ model: event.target.value })}
+                  maxLength={tutorLimits.modelLength}
+                  autoComplete="off"
+                  spellCheck={false}
+                  className={field}
                 />
               </div>
+            </div>
 
-              <div className="flex flex-col sm:flex-row gap-3">
-                <button
-                  onClick={handleSave}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--accent)] text-white font-medium hover:opacity-90 transition-opacity"
-                >
-                  {saved ? <CheckCircle size={18} /> : <Save size={18} />}
-                  {saved ? '已保存' : '保存'}
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={!ready} className={`${action} bg-[var(--accent)] text-white`}>
+                <Check size={16} /> 保存设置
+              </button>
+              <button type="button" onClick={testConnection} disabled={!ready} className={`${action} border border-[var(--border-color)] text-[var(--text-primary)]`}>
+                <Plug size={16} /> {testing ? '正在连接…' : '测试连接'}
+              </button>
+              {apiKey && (
+                <button type="button" onClick={clearKey} className={`${action} text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]`}>
+                  <Trash2 size={16} /> 清除密钥
                 </button>
-                <button
-                  onClick={handleTest}
-                  disabled={testing || !inputKey}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-[var(--border-color)] text-[var(--text-primary)] font-medium hover:bg-[var(--bg-tertiary)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {testing ? '测试中...' : '测试连接'}
-                </button>
-              </div>
-
-              {testResult && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className={`flex items-center gap-2 p-3 rounded-lg ${
-                    testResult === 'success'
-                      ? 'bg-green-500/10 text-green-600 dark:text-green-400'
-                      : 'bg-red-500/10 text-red-600 dark:text-red-400'
-                  }`}
-                >
-                  {testResult === 'success' ? (
-                    <>
-                      <CheckCircle size={18} />
-                      <span>连接成功！API Key 有效</span>
-                    </>
-                  ) : (
-                    <>
-                      <AlertCircle size={18} />
-                      <span>连接失败，请检查 API Key 是否正确</span>
-                    </>
-                  )}
-                </motion.div>
               )}
             </div>
-          </div>
+          </fieldset>
+          <p role="status" className={`mt-4 min-h-5 text-sm ${feedback?.error ? 'text-red-600 dark:text-red-400' : 'text-[var(--text-secondary)]'}`}>
+            {feedback?.text}
+          </p>
+        </form>
 
-          {/* Help Section */}
-          <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-6">
-            <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-4">
-              如何获取 API Key？
-            </h3>
-            <ol className="space-y-3 text-sm text-[var(--text-secondary)]">
-              <li className="flex gap-3">
-                <span className="flex-shrink-0 w-6 h-6 rounded-full bg-[var(--bg-tertiary)] flex items-center justify-center text-xs font-medium text-[var(--text-primary)]">1</span>
-                <span>访问阿里云百炼平台</span>
-              </li>
-              <li className="flex gap-3">
-                <span className="flex-shrink-0 w-6 h-6 rounded-full bg-[var(--bg-tertiary)] flex items-center justify-center text-xs font-medium text-[var(--text-primary)]">2</span>
-                <span>注册或登录阿里云账号</span>
-              </li>
-              <li className="flex gap-3">
-                <span className="flex-shrink-0 w-6 h-6 rounded-full bg-[var(--bg-tertiary)] flex items-center justify-center text-xs font-medium text-[var(--text-primary)]">3</span>
-                <span>在控制台创建 API Key</span>
-              </li>
-              <li className="flex gap-3">
-                <span className="flex-shrink-0 w-6 h-6 rounded-full bg-[var(--bg-tertiary)] flex items-center justify-center text-xs font-medium text-[var(--text-primary)]">4</span>
-                <span>复制 API Key 并粘贴到上方输入框</span>
-              </li>
-            </ol>
-            <a
-              href="https://bailian.console.aliyun.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 mt-4 text-[var(--accent)] hover:underline"
-            >
-              <ExternalLink size={16} />
-              前往阿里云百炼平台
-            </a>
-          </div>
-        </motion.div>
+        <aside className="border-t border-[var(--border-color)] pt-5 text-sm leading-6 text-[var(--text-secondary)] sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
+          <h2 className="font-semibold text-[var(--text-primary)]">使用百炼控制台创建密钥</h2>
+          <p className="mt-2">选择密钥所属地域，并填写该地域支持的千问文本模型 ID。测试会向百炼发送一次短请求。</p>
+          <p className="mt-3">保存仅对当前标签页生效。提问时，边缘函数将密钥转发给所选地域的官方百炼接口。</p>
+          <a href="https://bailian.console.aliyun.com/" target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline">
+            打开百炼控制台 <ArrowUpRight size={15} aria-hidden="true" />
+          </a>
+        </aside>
       </div>
     </div>
   )
